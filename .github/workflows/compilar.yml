@@ -1,0 +1,277 @@
+name: Compilar APK y web
+
+# Sube los archivos sueltos (o el zip) a la raíz del repositorio. Este archivo lo ordena todo,
+# fabrica la APK de Android y publica la web. Las dos llevan el mismo número de versión: 1.0.N
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    name: APK para Android y tablet
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v6
+
+      - name: Descomprimir el zip (si se subió en zip)
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            rm -rf /tmp/zip && mkdir -p /tmp/zip && unzip -oq "$z" -d /tmp/zip
+            # los archivos subidos sueltos mandan sobre los del zip
+            find /tmp/zip -type f | while read -r f; do [ -e "$(basename "$f")" ] || cp "$f" .; done
+          done
+
+      - name: Ordenar los archivos sueltos en sus carpetas
+        env:
+          KEYSTORE_B64: |
+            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
+            AicQ
+        run: |
+          for f in index.html package.json capacitor.config.json icon-only.png icon-foreground.png icon-background.png splash.png splash-dark.png; do
+            if [ ! -f "$f" ]; then echo "::error::Falta el archivo $f en el repositorio"; exit 1; fi
+          done
+          mkdir -p www assets keystore
+          cp index.html www/index.html
+          sed -i "s/__VERSION__/1.0.${{ github.run_number }}/" www/index.html
+          cp icon-only.png icon-foreground.png icon-background.png splash.png splash-dark.png assets/
+          echo "$KEYSTORE_B64" | base64 -d > keystore/debug.keystore
+          ls -R www assets keystore
+
+      - name: Preparar Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Preparar Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Aceptar licencias de Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Crear el proyecto Android
+        run: npx cap add android
+
+      - name: Icono y pantalla de inicio
+        continue-on-error: true
+        run: npx --yes @capacitor/assets@4.0.0 generate --android
+
+      - name: Pantalla completa, botón atrás y mando
+        run: |
+          cat > android/app/src/main/java/es/concilio/rocadragon/MainActivity.java <<'JAVA'
+          package es.concilio.rocadragon;
+
+          import android.os.Bundle;
+          import android.view.KeyEvent;
+          import android.view.WindowManager;
+          import androidx.activity.EdgeToEdge;
+          import androidx.activity.OnBackPressedCallback;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  EdgeToEdge.enable(this);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  ocultarBarras();
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          getBridge().getWebView().evaluateJavascript(
+                              "window.atrasAndroid ? window.atrasAndroid() : false",
+                              usado -> { if (!"true".equals(usado)) moveTaskToBack(true); });
+                      }
+                  });
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean conFoco) {
+                  super.onWindowFocusChanged(conFoco);
+                  if (conFoco) ocultarBarras();
+              }
+
+              /* los botones del mando no deben contar como «atrás» de Android */
+              @Override
+              public boolean dispatchKeyEvent(KeyEvent evento) {
+                  boolean usado = super.dispatchKeyEvent(evento);
+                  return usado || KeyEvent.isGamepadButton(evento.getKeyCode());
+              }
+
+              private void ocultarBarras() {
+                  WindowInsetsControllerCompat barras =
+                      WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  barras.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                  barras.hide(WindowInsetsCompat.Type.systemBars());
+              }
+          }
+          JAVA
+          # que también aparezca en Android TV (no exige pantalla táctil)
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<category android:name="android.intent.category.LAUNCHER" />|&\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />|' $M
+          sed -i 's|</manifest>|    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n    <uses-feature android:name="android.software.leanback" android:required="false" />\n</manifest>|' $M
+
+      - name: Firma fija y número de versión creciente
+        run: |
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"$/versionName \"1.0.${{ github.run_number }}\"/" android/app/build.gradle
+          grep -q "versionCode ${{ github.run_number }}$" android/app/build.gradle
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          android {
+              signingConfigs {
+                  fija {
+                      storeFile = file("${rootDir}/../keystore/debug.keystore")
+                      storePassword = "android"
+                      keyAlias = "androiddebugkey"
+                      keyPassword = "android"
+                  }
+              }
+              buildTypes {
+                  debug {
+                      signingConfig = signingConfigs.fija
+                  }
+              }
+          }
+          GRADLE
+          grep -n "version" android/app/build.gradle
+
+      - name: Copiar el juego a Android
+        run: npx cap sync android
+
+      - name: Compilar la APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Comprobar la firma
+        run: |
+          APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256" | head -1
+
+      - name: Ponerle nombre
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk roca-del-dragon-1.0.${{ github.run_number }}.apk
+
+      - name: Guardar la APK para descargar
+        uses: actions/upload-artifact@v6
+        with:
+          name: roca-del-dragon-apk-1.0.${{ github.run_number }}
+          path: roca-del-dragon-1.0.${{ github.run_number }}.apk
+
+  web:
+    name: Web para iPhone
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicar.outputs.page_url }}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v6
+
+      - name: Descomprimir el zip (si se subió en zip)
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do
+            rm -rf /tmp/zip && mkdir -p /tmp/zip && unzip -oq "$z" -d /tmp/zip
+            find /tmp/zip -type f | while read -r f; do [ -e "$(basename "$f")" ] || cp "$f" .; done
+          done
+
+      - name: Preparar Node 24
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Montar la versión web
+        run: |
+          mkdir -p _site
+          cp index.html _site/index.html
+          sed -i "s/__VERSION__/1.0.${{ github.run_number }}/" _site/index.html
+          npm i --no-save --no-audit --no-fund --prefix /tmp/sh sharp@0.34
+          node -e "const s=require('/tmp/sh/node_modules/sharp');(async()=>{for(const [n,z] of [['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512]])await s('icon-only.png').resize(z,z).png().toFile('_site/'+n)})()"
+          cat > _site/manifest.webmanifest <<'JSON'
+          {"name":"La Marca de la Roca del Dragón","short_name":"Roca del Dragón","start_url":"./","scope":"./","display":"fullscreen","orientation":"any","background_color":"#0b0912","theme_color":"#0b0912","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+          JSON
+          cat > _site/sw.js <<'JS'
+          const C='roca-RUNNUM';
+          self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png'])))});
+          self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('roca-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+          self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true})))});
+          JS
+          sed -i "s/RUNNUM/${{ github.run_number }}/" _site/sw.js
+          ls -la _site
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Subir la web
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Publicar la web
+        id: publicar
+        uses: actions/deploy-pages@v5
